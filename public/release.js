@@ -1,0 +1,19 @@
+function releaseView(l,f){
+const d=f.deploy||0
+return chart(l,d)+box(`<div class="row"><h2>${t('نشر تجريبي|Canary release')}</h2><b class="mono">v48.1 · ${[0,5,100][d]}%</b></div><div class="meter"><i style="width:${[0,5,100][d]}%"></i></div>
+<p>${t('بنجرّب التغيير على مجموعة صغيرة الأول. المؤشر فوق لكل المستخدمين، وتحت هتلاقي نتيجة المجموعة الجديدة لوحدها.|Start with a small cohort. The graph shows everyone. Below, inspect the new version separately.')}</p>
+<pre>v48.0   ${[100,95,0][d]}% traffic   ·   ${l[19]}%\nv48.1   ${[0,5,100][d]}% traffic    ·   ${!d?'—':(f.fault?l[19]+2:l[20])+'%'}\nSLO     ≤ ${l[21]}%   ·   ${!d?'WAITING':f.fault?'BLOCKED':'PASS'}</pre>
+${feedback?'<div class="stage">'+t(feedback)+'</div>':''}
+${d===1?'<p>'+t(f.fault?'مجموعة الاختبار عدّت الحد. أوقف التوسّع وارجع للإصدار السابق لإنهاء تجربة العطل.|Canary breached the limit. Roll back to end the failure drill.':'المجموعة اجتازت الحد في نافذة الرصد التدريبية. تقدر توسّع النشر.|The cohort passed the simulated observation window. You can expand.')+'</p>':''}
+<div class="btns">${!d?btn('انشر لـ ٥٪|Deploy to 5%','roll(1,false)')+btn('جرّب فشل النشر|Inject failure','roll(1,true)',false):d===1?(!f.fault?btn('وسّع إلى ١٠٠٪|Promote to 100%','roll(2,false)'):'')+btn('تراجع عن النشر|Roll back','roll(0,false)',false):btn('اكتب تقرير الحادث|Write debrief','step(5)')+btn('تراجع عن النشر|Roll back','roll(0,false)',false)}</div>
+<small>${t('محاكاة ببيانات مفترضة. في الشغل الفعلي، لازم تحدّد حجم العينة وفترة المراقبة وخطة احتواء آمنة قبل النشر.|Simulated telemetry. Real releases need sample sizes, observation windows and safe containment plans.')}</small>`)}
+function roll(d,fault){let f=files[active];f.deploy=d;f.fault=fault;f.closed=false;f.max=4;feedback=d===0?'رجعنا إلى v48.0. العطل الأصلي لسه موجود. أعد تجربة الإصلاح.|Back on v48.0. The original incident remains. Retry the fix.':'';save();render()}
+function debrief(l,f){
+let nextJob=jobs.findIndex((_,i)=>!files[i]?.closed)
+return box(`<div class="row"><h2>${t('تقرير ما بعد الحادث|Incident review')}</h2><b dir="ltr" class="pass">${l[19]}% → ${l[20]}%</b></div><p>${t(l[6])}</p><div class="stage"><b>${t('منع التكرار|Prevention')}</b><p>${t(l[14])}</p></div><h3>${l[15]}</h3><p>${t(l[17])}</p><a href="${l[16]}" target="_blank" rel="noopener">${t('المصدر الأصلي|Original reference')}</a>
+<br><br><label for="reflection">${t('اكتب لفريقك سبب المشكلة واختبار يمنع تكرارها.|Tell the team what happened and one test to prevent recurrence.')}</label><textarea class="custom" style="direction:inherit;text-align:start" id="reflection" maxlength="2000" oninput="files[active].reflection=this.value;save()">${escapeText(f.reflection||'')}</textarea><div id="warn" class="fail"></div>
+<div class="btns">${!f.closed?btn('احفظ التقرير وأغلق التذكرة|Save and resolve','resolveJob()'):btn(nextJob===-1?'معامل تصميم الأنظمة|Explore system design':'استلم التذكرة التالية|Next assignment',nextJob===-1?"go('labs')":'selectJob('+nextJob+')')}${btn('تحميل التقرير|Download report','downloadReport()',false)}</div><small>${t('الملاحظات محفوظة على الجهاز فقط. التقييم الآلي للكود والاختيارات، والتقرير للمراجعة الذاتية.|Notes stay on this device. Code and choices are checked automatically. Reflection is self-reviewed.')}</small>`)}
+function resolveJob(){let f=files[active];if(!f.reflection?.trim()){$('#warn').textContent=t('دوّن الدرس المستفاد قبل الإغلاق.|Add a reflection before closing.');return}f.closed=true;save();render()}
+function downloadReport(){let l=jobs[active],f=files[active],a=document.createElement('a');a.download=taskId(active)+'.txt';a.href=URL.createObjectURL(new Blob([['Orbit Stay · SIMULATION',taskId(active),t(l[3]),t(l[4]),l[5],t(l[6]),f.code,'CI: '+l[10].length+' passed',t(l[14]),t(l[18])+' '+l[19]+'% → '+l[20]+'%',f.reflection||'',l[16]].join('\n\n')],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+stage=files[active]?.at||0
+
